@@ -1,22 +1,3 @@
-/*
- * WorldGuard, a suite of tools for Minecraft
- * Copyright (C) sk89q <http://www.sk89q.com>
- * Copyright (C) WorldGuard team and contributors
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU Lesser General Public License as published by the
- * Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License
- * for more details.
- *
- * You should have received a copy of the GNU Lesser General Public License
- * along with this program. If not, see <http://www.gnu.org/licenses/>.
- */
-
 package com.sk89q.worldguard.bukkit.listener;
 
 import com.sk89q.worldedit.bukkit.BukkitAdapter;
@@ -33,9 +14,7 @@ import com.sk89q.worldguard.protection.flags.Flags;
 import com.sk89q.worldguard.protection.flags.StateFlag;
 import com.sk89q.worldguard.protection.regions.RegionQuery;
 import org.bukkit.Location;
-import org.bukkit.World;
 import org.bukkit.block.Block;
-import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -47,106 +26,90 @@ import java.util.function.Predicate;
 
 public class RegionFlagsListener extends AbstractListener {
 
-    /**
-     * Construct the listener.
-     *
-     * @param plugin an instance of WorldGuardPlugin
-     */
     public RegionFlagsListener(WorldGuardPlugin plugin) {
         super(plugin);
     }
 
+    @Override
+    public void registerEvents() {
+        super.registerEvents();
+        var plugin = getPlugin();
+        var events = plugin.getServer().getPluginManager();
+        events.registerEvents(new ItemFlagListener(), plugin);
+        events.registerEvents(new DeathFlagListener(), plugin);
+        events.registerEvents(new MechanismFlags(plugin), plugin);
+        new RegionLimits(plugin).register();
+    }
+
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onPlaceBlock(final PlaceBlockEvent event) {
-        if (!isRegionSupportEnabled(event.getWorld())) return; // Region support disabled
-
-        RegionQuery query = WorldGuard.getInstance().getPlatform().getRegionContainer().createQuery();
+        if (!isRegionSupportEnabled(event.getWorld())) return;
 
         Block block;
         if ((block = event.getCause().getFirstBlock()) != null) {
             if (Materials.isPistonBlock(block.getType())) {
-                event.filter(testState(query, Flags.PISTONS), false);
+                event.filter(testState(Flags.PISTONS), false);
             }
         }
 
         if (event.getCause().find(EntityType.SNOW_GOLEM) != null) {
-            event.filter(testState(query, Flags.SNOWMAN_TRAILS), false);
+            event.filter(testState(Flags.SNOWMAN_TRAILS), false);
         }
 
         if (event.getCause().find(EntityType.ENDERMAN) != null) {
-            event.filter(testState(query, Flags.ENDER_BUILD), false);
+            event.filter(testState(Flags.ENDER_BUILD), false);
         }
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onBreakBlock(final BreakBlockEvent event) {
-        if (!isRegionSupportEnabled(event.getWorld())) return; // Region support disabled
+        if (!isRegionSupportEnabled(event.getWorld())) return;
 
         WorldConfiguration config = getWorldConfig(event.getWorld());
-        RegionQuery query = WorldGuard.getInstance().getPlatform().getRegionContainer().createQuery();
 
         Block block;
         if ((block = event.getCause().getFirstBlock()) != null) {
             if (Materials.isPistonBlock(block.getType())) {
-                event.filter(testState(query, Flags.PISTONS), false);
+                event.filter(testState(Flags.PISTONS), false);
             }
         }
 
-        if (event.getCause().find(EntityType.CREEPER) != null) { // Creeper
-            event.filter(testState(query, Flags.CREEPER_EXPLOSION), config.explosionFlagCancellation);
+        if (event.getCause().find(EntityType.CREEPER) != null) {
+            event.filter(testState(Flags.CREEPER_EXPLOSION), config.explosionFlagCancellation);
         }
 
-        if (event.getCause().find(EntityType.ENDER_DRAGON) != null) { // Enderdragon
-            event.filter(testState(query, Flags.ENDERDRAGON_BLOCK_DAMAGE), config.explosionFlagCancellation);
+        if (event.getCause().find(EntityType.ENDER_DRAGON) != null) {
+            event.filter(testState(Flags.ENDERDRAGON_BLOCK_DAMAGE), config.explosionFlagCancellation);
         }
 
-        if (event.getCause().find(EntityType.END_CRYSTAL) != null) { // EnderCrystal
-            event.filter(testState(query, Flags.OTHER_EXPLOSION), config.explosionFlagCancellation);
+        if (event.getCause().find(EntityType.END_CRYSTAL) != null) {
+            event.filter(testState(Flags.OTHER_EXPLOSION), config.explosionFlagCancellation);
         }
 
         if (event.getCause().find(EntityType.ENDERMAN) != null) {
-            event.filter(testState(query, Flags.ENDER_BUILD), false);
+            event.filter(testState(Flags.ENDER_BUILD), false);
         }
 
         if (event.getCause().find(EntityType.RAVAGER) != null) {
-            event.filter(testState(query, Flags.RAVAGER_RAVAGE), false);
+            event.filter(testState(Flags.RAVAGER_RAVAGE), false);
         }
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onEntityDamage(EntityDamageEvent event) {
-        Entity entity = event.getEntity();
-        World world = entity.getWorld();
-        if (!isRegionSupportEnabled(world)) return; // Region support disabled
-
-        if (Entities.isNPC(entity)) return;
-        if (!(entity instanceof Player player)) return;
-
+        if (!(event.getEntity() instanceof Player player)) return;
+        if (event.getCause() != DamageCause.FALL && event.getCause() != DamageCause.FLY_INTO_WALL) return;
+        if (!isRegionSupportEnabled(player.getWorld()) || Entities.isNPC(player)) return;
         RegionQuery query = WorldGuard.getInstance().getPlatform().getRegionContainer().createQuery();
-
-        if (event.getCause() == DamageCause.FALL) {
-            LocalPlayer localPlayer = WorldGuardPlugin.inst().wrapPlayer(player);
-            if (!query.testState(BukkitAdapter.adapt(entity.getLocation()), localPlayer, Flags.FALL_DAMAGE)) {
-                event.setCancelled(true);
-            }
-        } else if (event.getCause() == DamageCause.FLY_INTO_WALL) {
-            LocalPlayer localPlayer = WorldGuardPlugin.inst().wrapPlayer(player);
-            if (!query.testState(BukkitAdapter.adapt(entity.getLocation()), localPlayer, Flags.FALL_DAMAGE)) {
-                event.setCancelled(true);
-            }
+        LocalPlayer local = getPlugin().wrapPlayer(player);
+        if (!query.testState(BukkitAdapter.adapt(player.getLocation()), local, Flags.FALL_DAMAGE)) {
+            event.setCancelled(true);
         }
     }
 
-    /**
-     * Create a new predicate to test a state flag for each location.
-     *
-     * @param query the query
-     * @param flag the flag
-     * @return a predicate
-     */
-    private Predicate<Location> testState(final RegionQuery query, final StateFlag flag) {
+    private Predicate<Location> testState(final StateFlag flag) {
+        RegionQuery query = WorldGuard.getInstance().getPlatform().getRegionContainer().createQuery();
         return location -> query.testState(BukkitAdapter.adapt(location), (RegionAssociable) null, flag);
     }
-
 
 }

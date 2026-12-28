@@ -13,7 +13,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-import static com.sk89q.worldguard.config.NotificationValues.*;
+import java.util.logging.Logger;
+
+import static com.sk89q.worldguard.config.NotificationValues.boundedNumber;
+import static com.sk89q.worldguard.config.NotificationValues.readLines;
+import static com.sk89q.worldguard.config.NotificationValues.readSound;
+import static com.sk89q.worldguard.config.NotificationValues.seconds;
 
 @SuppressWarnings("PatternValidation")
 public final class TerritoryNotificationSettings {
@@ -30,11 +35,11 @@ public final class TerritoryNotificationSettings {
     public final Notification own;
     public final List<CustomName> customNames;
 
-    private TerritoryNotificationSettings(YAMLProcessor config) {
+    private TerritoryNotificationSettings(YAMLProcessor config, Logger logger) {
         enabled = config.getBoolean("settings.enable", true);
         showOnJoin = config.getBoolean("settings.showOnJoin", true);
         includeMembers = config.getBoolean("settings.includeMembers", true);
-        updatePeriodTicks = Math.clamp(config.getInt("settings.updatePeriodTicks", 20), 20, 60);
+        updatePeriodTicks = TickInterval.TERRITORY.read(config, logger);
         worlds = Set.of("*");
         excludedWorlds = Set.of();
         zones = TerritoryZones.read(config);
@@ -45,7 +50,11 @@ public final class TerritoryNotificationSettings {
     }
 
     public static TerritoryNotificationSettings read(YAMLProcessor config) {
-        return new TerritoryNotificationSettings(config);
+        return read(config, Logger.getLogger("WorldGuard"));
+    }
+
+    public static TerritoryNotificationSettings read(YAMLProcessor config, Logger logger) {
+        return new TerritoryNotificationSettings(config, logger);
     }
 
     public boolean appliesTo(String world) {

@@ -1,22 +1,3 @@
-/*
- * WorldGuard, a suite of tools for Minecraft
- * Copyright (C) sk89q <http://www.sk89q.com>
- * Copyright (C) WorldGuard team and contributors
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU Lesser General Public License as published by the
- * Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License
- * for more details.
- *
- * You should have received a copy of the GNU Lesser General Public License
- * along with this program. If not, see <http://www.gnu.org/licenses/>.
- */
-
 package com.sk89q.worldguard.bukkit.listener.debounce;
 
 import com.sk89q.worldguard.bukkit.util.Events;
@@ -27,11 +8,18 @@ import javax.annotation.Nullable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.function.Supplier;
 
 public class EventDebounce<K> {
 
     private static final int GENERATION_CAPACITY = 1024;
+
+    private static final int SLOTS = 128;
+    private volatile AtomicReferenceArray<Hit<K>> recent = new AtomicReferenceArray<>(SLOTS);
+
+    private record Hit<K>(K key, Entry entry) {
+    }
 
     private final long debounceNanos;
     private volatile ConcurrentMap<K, Entry> current = new ConcurrentHashMap<>();
@@ -83,6 +71,10 @@ public class EventDebounce<K> {
 
     private Entry getOrCreate(K key) {
         long now = System.nanoTime();
+        AtomicReferenceArray<Hit<K>> cache = recent;
+        int slot = key.hashCode() & (SLOTS - 1);
+        Hit<K> hit = cache.get(slot);
+        if (hit != null && now < hit.entry.expiresAtNanos && key.equals(hit.key)) return hit.entry;
         ConcurrentMap<K, Entry> entries = current;
         Entry entry = entries.get(key);
         if (entry == null) {
@@ -99,6 +91,7 @@ public class EventDebounce<K> {
             if (now < raced.expiresAtNanos) return raced;
             if (entries.replace(key, raced, created)) break;
         }
+        cache.set(slot, new Hit<>(key, created));
         if (entries == current && currentSize.incrementAndGet() >= GENERATION_CAPACITY) {
             rotate();
         }
@@ -112,6 +105,7 @@ public class EventDebounce<K> {
         previous = current;
         current = new ConcurrentHashMap<>();
         currentSize.set(0);
+        recent = new AtomicReferenceArray<>(SLOTS);
     }
 
     public static <K> EventDebounce<K> create(int debounceTime) {

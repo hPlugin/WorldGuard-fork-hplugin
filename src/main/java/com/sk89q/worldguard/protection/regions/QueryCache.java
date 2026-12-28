@@ -1,14 +1,3 @@
-/*
- * WorldGuard, a suite of tools for Minecraft
- * Copyright (C) sk89q <http://www.sk89q.com>
- * Copyright (C) WorldGuard team and contributors
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU Lesser General Public License as published by the
- * Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- */
-
 package com.sk89q.worldguard.protection.regions;
 
 import static com.google.common.base.Preconditions.checkNotNull;
@@ -17,23 +6,11 @@ import com.sk89q.worldedit.util.Location;
 import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.world.World;
 import com.sk89q.worldguard.protection.ApplicableRegionSet;
-import com.sk89q.worldguard.protection.RegionResultSet;
 import com.sk89q.worldguard.protection.managers.RegionManager;
 import com.sk89q.worldguard.protection.regions.RegionQuery.QueryOption;
-import java.util.HashSet;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
-import java.util.concurrent.atomic.AtomicInteger;
 
-/**
- * Keeps short-lived region-query results in independent per-world caches.
- *
- * <p>The outer cache is concurrent for Folia and asynchronous API consumers.
- * Thread-local caches remove map lookups for repeated flag checks and movement
- * within a proven spatial cell. Each entry stores three direct result slots
- * instead of a second map keyed by {@link QueryOption}.</p>
- */
 public class QueryCache {
     private final ConcurrentMap<World, WorldCache> worlds = new ConcurrentHashMap<>();
     private final ThreadLocal<RecentQueries> recent = ThreadLocal.withInitial(RecentQueries::new);
@@ -52,20 +29,28 @@ public class QueryCache {
         int z = location.getBlockZ();
         if (!isPackable(x, y, z)) return manager.getApplicableRegions(BlockVector3.at(x, y, z), option);
         long position = pack(x, y, z);
-        RecentQueries local = recent.get();
         LocalEntry personal = cursor == null ? null : cursor.recent.get();
-        WorldCache world = worldCache(manager, (World) location.getExtent(), local, personal);
+        WorldCache world = personal == null ? null : personal.world;
+        RecentQueries local = null;
+        if (!usable(world, manager)) {
+            local = recent.get();
+            world = worldCache(manager, (World) location.getExtent(), local);
+        }
         while (true) {
-            Generation generation = world.current();
-            CacheEntry entry = personal == null ? null : personal.find(world, generation, position, x, y, z);
-            if (entry == null) entry = local.find(world, generation, position, x, y, z);
+            QueryGeneration generation = world.current();
+            QueryCacheEntry entry = personal == null ? null : personal.find(world, generation, position, x, y, z);
+            if (entry == null) {
+                if (local == null) local = recent.get();
+                entry = local.find(world, generation, position, x, y, z);
+            }
             boolean localMiss = entry == null;
             if (localMiss) entry = generation.getOrCreate(mix(position));
             ApplicableRegionSet result = entry.result(option);
             if (result == null) {
                 result = entry.get(option, manager, location);
                 if (!usable(world, manager)) {
-                    world = worldCache(manager, (World) location.getExtent(), local, null);
+                    if (local == null) local = recent.get();
+                    world = worldCache(manager, (World) location.getExtent(), local);
                     continue;
                 }
                 if (generation != world.current()) continue;
@@ -76,8 +61,7 @@ public class QueryCache {
         }
     }
 
-    private WorldCache worldCache(RegionManager manager, World world, RecentQueries local, LocalEntry personal) {
-        if (personal != null && usable(personal.world, manager)) return personal.world;
+    private WorldCache worldCache(RegionManager manager, World world, RecentQueries local) {
         for (LocalEntry entry : local.entries) if (usable(entry.world, manager)) return entry.world;
         WorldCache existing = worlds.get(world);
         if (usable(existing, manager)) return existing;
@@ -128,7 +112,7 @@ public class QueryCache {
         public final RegionManager manager;
         public final long ownerRevision;
         public final QueryCache owner;
-        private volatile Generation generation;
+        private volatile QueryGeneration generation;
         private volatile boolean retired;
         private long sequence;
 
@@ -139,8 +123,8 @@ public class QueryCache {
             generation = fresh();
         }
 
-        private Generation fresh() {
-            return new Generation(++sequence, manager.getQueryRevision(), ProtectedRegion.structureRevision());
+        private QueryGeneration fresh() {
+            return new QueryGeneration(++sequence, manager.getQueryRevision(), ProtectedRegion.structureRevision());
         }
 
         private synchronized void retire() {
@@ -148,8 +132,8 @@ public class QueryCache {
             generation = fresh();
         }
 
-        private Generation current() {
-            Generation current = generation;
+        private QueryGeneration current() {
+            QueryGeneration current = generation;
             if (current.managerRevision == manager.getQueryRevision()
                     && current.structureRevision == ProtectedRegion.structureRevision()) return current;
             synchronized (this) {
@@ -161,63 +145,20 @@ public class QueryCache {
         }
     }
 
-    private static final class Generation {
-        private static final int CAPACITY = 32768;
-        public final long id;
-        public final long managerRevision;
-        public final long structureRevision;
-        private volatile Maps maps = new Maps(new ConcurrentHashMap<>(), new ConcurrentHashMap<>());
-
-        private Generation(long id, long managerRevision, long structureRevision) {
-            this.id = id;
-            this.managerRevision = managerRevision;
-            this.structureRevision = structureRevision;
-        }
-
-        private CacheEntry getOrCreate(Long key) {
-            Maps current = maps;
-            CacheEntry entry = current.current.get(key);
-            if (entry == null) entry = current.previous.get(key);
-            if (entry != null) return entry;
-            CacheEntry replacement = new CacheEntry();
-            CacheEntry raced = current.current.putIfAbsent(key, replacement);
-            if (raced != null) return raced;
-            if (current.size.incrementAndGet() >= CAPACITY) rotate(current);
-            return replacement;
-        }
-
-        private synchronized void rotate(Maps current) {
-            if (maps == current && current.size.get() >= CAPACITY) {
-                maps = new Maps(new ConcurrentHashMap<>(), current.current);
-            }
-        }
-    }
-
-    private static final class Maps {
-        public final ConcurrentMap<Long, CacheEntry> current;
-        public final ConcurrentMap<Long, CacheEntry> previous;
-        public final AtomicInteger size = new AtomicInteger();
-
-        private Maps(ConcurrentMap<Long, CacheEntry> current, ConcurrentMap<Long, CacheEntry> previous) {
-            this.current = current;
-            this.previous = previous;
-        }
-    }
-
     private static final class LocalEntry {
         private WorldCache world;
         private long generation;
         private long position;
-        private CacheEntry entry;
+        private QueryCacheEntry entry;
 
-        private CacheEntry find(WorldCache world, Generation generation, long position, int x, int y, int z) {
+        private QueryCacheEntry find(WorldCache world, QueryGeneration generation, long position, int x, int y, int z) {
             if (this.world != world || this.generation != generation.id) return null;
             if (this.position == position) return entry;
             QueryBounds.Cell cell = entry.cell;
             return cell != null && cell.contains(x, y, z) ? entry : null;
         }
 
-        private void set(WorldCache world, Generation generation, long position, CacheEntry entry) {
+        private void set(WorldCache world, QueryGeneration generation, long position, QueryCacheEntry entry) {
             this.world = world;
             this.generation = generation.id;
             this.position = position;
@@ -229,72 +170,16 @@ public class QueryCache {
         public final LocalEntry[] entries = {new LocalEntry(), new LocalEntry(), new LocalEntry(), new LocalEntry()};
         private int next;
 
-        private CacheEntry find(WorldCache world, Generation generation, long position, int x, int y, int z) {
+        private QueryCacheEntry find(WorldCache world, QueryGeneration generation, long position, int x, int y, int z) {
             for (LocalEntry entry : entries) {
-                CacheEntry result = entry.find(world, generation, position, x, y, z);
+                QueryCacheEntry result = entry.find(world, generation, position, x, y, z);
                 if (result != null) return result;
             }
             return null;
         }
 
-        private void remember(WorldCache world, Generation generation, long position, CacheEntry entry) {
+        private void remember(WorldCache world, QueryGeneration generation, long position, QueryCacheEntry entry) {
             entries[next++ & 3].set(world, generation, position, entry);
-        }
-    }
-
-    private static final class CacheEntry {
-        private volatile ApplicableRegionSet none;
-        private volatile ApplicableRegionSet sorted;
-        private volatile ApplicableRegionSet parents;
-        private volatile QueryBounds.Cell cell;
-
-        private ApplicableRegionSet get(QueryOption option, RegionManager manager, Location location) {
-            ApplicableRegionSet cached = result(option);
-            if (cached != null) return cached;
-            synchronized (this) {
-                cached = result(option);
-                if (cached != null) return cached;
-                return switch (option) {
-                    case NONE -> none = compute(manager, location, option);
-                    case SORT -> sorted = none == null ? none = compute(manager, location, option)
-                            : new RegionResultSet(none.getRegions(), manager.getRegion(ProtectedRegion.GLOBAL_REGION));
-                    case COMPUTE_PARENTS -> parents = computeParents(manager, location);
-                };
-            }
-        }
-
-        private ApplicableRegionSet result(QueryOption option) {
-            return switch (option) {
-                case NONE -> none;
-                case SORT -> sorted;
-                case COMPUTE_PARENTS -> parents;
-            };
-        }
-
-        private ApplicableRegionSet compute(RegionManager manager, Location location, QueryOption option) {
-            BlockVector3 point = BlockVector3.at(location.getBlockX(), location.getBlockY(), location.getBlockZ());
-            QueryBounds bounds = new QueryBounds();
-            ApplicableRegionSet result = manager.getApplicableRegions(point, option, bounds);
-            cell = bounds.snapshot();
-            return result;
-        }
-
-        private ApplicableRegionSet computeParents(RegionManager manager, Location location) {
-            if (none == null) {
-                return compute(manager, location, QueryOption.COMPUTE_PARENTS);
-            }
-            Set<ProtectedRegion> applicable = none.getRegions();
-            Set<ProtectedRegion> regions = null;
-            for (ProtectedRegion region : none) {
-                for (ProtectedRegion parent = region.getParent(); parent != null; parent = parent.getParent()) {
-                    if (applicable.contains(parent)) continue;
-                    if (regions == null) regions = new HashSet<>(applicable);
-                    regions.add(parent);
-                }
-            }
-            if (regions == null && sorted != null) return sorted;
-            return new RegionResultSet(regions == null ? applicable : regions,
-                    manager.getRegion(ProtectedRegion.GLOBAL_REGION));
         }
     }
 }

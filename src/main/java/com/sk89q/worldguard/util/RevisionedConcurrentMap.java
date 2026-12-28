@@ -14,12 +14,21 @@ import java.util.concurrent.ConcurrentMap;
 import java.util.function.BiConsumer;
 
 public final class RevisionedConcurrentMap<K, V> extends AbstractMap<K, V> implements ConcurrentMap<K, V> {
+    public interface ObservedKey {
+        void onChange();
+    }
+
     private final ConcurrentMap<K, V> values;
     private final Runnable changed;
 
     public RevisionedConcurrentMap(@Nonnull Map<? extends K, ? extends V> initial, @Nonnull Runnable changed) {
         values = new ConcurrentHashMap<>(initial);
         this.changed = changed;
+    }
+
+    private void changed(Object key) {
+        changed.run();
+        if (key instanceof ObservedKey observed) observed.onChange();
     }
 
     @Override
@@ -41,7 +50,7 @@ public final class RevisionedConcurrentMap<K, V> extends AbstractMap<K, V> imple
     @Nullable
     public V put(@Nonnull K key, @Nonnull V value) {
         V previous = values.put(key, value);
-        if (!Objects.equals(previous, value)) changed.run();
+        if (!Objects.equals(previous, value)) changed(key);
         return previous;
     }
 
@@ -49,7 +58,7 @@ public final class RevisionedConcurrentMap<K, V> extends AbstractMap<K, V> imple
     @Nullable
     public V putIfAbsent(@Nonnull K key, @Nonnull V value) {
         V previous = values.putIfAbsent(key, value);
-        if (previous == null) changed.run();
+        if (previous == null) changed(key);
         return previous;
     }
 
@@ -57,14 +66,14 @@ public final class RevisionedConcurrentMap<K, V> extends AbstractMap<K, V> imple
     @Nullable
     public V remove(@Nonnull Object key) {
         V previous = values.remove(key);
-        if (previous != null) changed.run();
+        if (previous != null) changed(key);
         return previous;
     }
 
     @Override
     public boolean remove(@Nonnull Object key, @Nullable Object value) {
         boolean removed = values.remove(key, value);
-        if (removed) changed.run();
+        if (removed) changed(key);
         return removed;
     }
 
@@ -72,22 +81,24 @@ public final class RevisionedConcurrentMap<K, V> extends AbstractMap<K, V> imple
     @Nullable
     public V replace(@Nonnull K key, @Nonnull V value) {
         V previous = values.replace(key, value);
-        if (previous != null && !Objects.equals(previous, value)) changed.run();
+        if (previous != null && !Objects.equals(previous, value)) changed(key);
         return previous;
     }
 
     @Override
     public boolean replace(@Nonnull K key, @Nonnull V previous, @Nonnull V value) {
         boolean replaced = values.replace(key, previous, value);
-        if (replaced && !Objects.equals(previous, value)) changed.run();
+        if (replaced && !Objects.equals(previous, value)) changed(key);
         return replaced;
     }
 
     @Override
     public void clear() {
         if (!values.isEmpty()) {
+            var observed = values.keySet().stream().filter(ObservedKey.class::isInstance).toList();
             values.clear();
             changed.run();
+            for (K key : observed) ((ObservedKey) key).onChange();
         }
     }
 
@@ -107,7 +118,7 @@ public final class RevisionedConcurrentMap<K, V> extends AbstractMap<K, V> imple
             @Override
             public boolean remove(@Nullable Object value) {
                 boolean removed = values.entrySet().remove(value);
-                if (removed) changed.run();
+                if (removed) changed(((Entry<?, ?>) value).getKey());
                 return removed;
             }
 
@@ -121,6 +132,8 @@ public final class RevisionedConcurrentMap<K, V> extends AbstractMap<K, V> imple
             public Iterator<Entry<K, V>> iterator() {
                 Iterator<Entry<K, V>> iterator = values.entrySet().iterator();
                 return new Iterator<>() {
+                    private K current;
+
                     @Override
                     public boolean hasNext() { return iterator.hasNext(); }
 
@@ -128,6 +141,7 @@ public final class RevisionedConcurrentMap<K, V> extends AbstractMap<K, V> imple
                     @Nonnull
                     public Entry<K, V> next() {
                         Entry<K, V> entry = iterator.next();
+                        current = entry.getKey();
                         return new SimpleEntry<>(entry) {
                             @Serial
                             private static final long serialVersionUID = 1L;
@@ -144,7 +158,7 @@ public final class RevisionedConcurrentMap<K, V> extends AbstractMap<K, V> imple
                     @Override
                     public void remove() {
                         iterator.remove();
-                        changed.run();
+                        changed(current);
                     }
                 };
             }

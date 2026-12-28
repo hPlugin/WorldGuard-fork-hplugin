@@ -30,7 +30,14 @@ plugins {
 apply(plugin = "com.github.johnrengelman.shadow")
 
 group = "com.sk89q.worldguard"
-version = "7.0.17"
+
+tasks.processResources {
+    val pluginVersion = project.version.toString()
+    inputs.property("pluginVersion", pluginVersion)
+    filesMatching("plugin.yml") {
+        expand("pluginVersion" to pluginVersion)
+    }
+}
 
 base {
     archivesName.set("worldguard-bukkit")

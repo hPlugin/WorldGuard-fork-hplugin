@@ -18,7 +18,26 @@ import org.bukkit.block.BlockSupport;
 import java.util.Set;
 
 final class PortalLanding {
-    private PortalLanding() {
+    private final World world;
+    private final RegionManager manager;
+    private final Location candidate;
+    private final int spawnX;
+    private final int spawnY;
+    private final int spawnZ;
+    private final int minY;
+    private final int maxY;
+    private final int radiusSquared;
+
+    private PortalLanding(Location spawn, RegionManager manager, int radius) {
+        this.world = spawn.getWorld();
+        this.manager = manager;
+        candidate = spawn.clone();
+        spawnX = spawn.getBlockX();
+        spawnY = spawn.getBlockY();
+        spawnZ = spawn.getBlockZ();
+        minY = world.getMinHeight() + 2;
+        maxY = maximumHeight(world);
+        radiusSquared = radius * radius;
     }
 
     static RegionManager manager(World world) {
@@ -44,9 +63,13 @@ final class PortalLanding {
     }
 
     static boolean validHeight(World world, int y) {
+        return y > world.getMinHeight() && y <= maximumHeight(world);
+    }
+
+    private static int maximumHeight(World world) {
         int ceiling = Math.min(world.getMaxHeight(), world.getMinHeight() + world.getLogicalHeight());
         if (world.getEnvironment() == World.Environment.NETHER) ceiling = Math.min(ceiling, 127);
-        return y > world.getMinHeight() && y <= ceiling - 3;
+        return ceiling - 3;
     }
 
     static boolean manual(Location exit, RegionManager manager, Route route) {
@@ -62,46 +85,71 @@ final class PortalLanding {
     }
 
     static Location findExit(Location spawn, int cx, int cz, RegionManager manager, Route route) {
-        World world = spawn.getWorld();
-        int min = world.getMinHeight() + 2;
-        int max = Math.min(world.getMaxHeight(), world.getMinHeight() + world.getLogicalHeight()) - 3;
-        if (world.getEnvironment() == World.Environment.NETHER) max = Math.min(max, 124);
-        boolean end = world.getEnvironment() == World.Environment.THE_END;
-        int limit = route.searchRadius() * route.searchRadius();
-        Location candidate = spawn.clone();
-        int startX = Math.clamp(spawn.getBlockX(), (cx << 4) + 2, (cx << 4) + 13);
-        int startZ = Math.clamp(spawn.getBlockZ(), (cz << 4) + 2, (cz << 4) + 13);
+        PortalLanding search = new PortalLanding(spawn, manager, route.searchRadius());
+        return search.searchChunk(cx << 4, cz << 4);
+    }
+
+    private Location searchChunk(int originX, int originZ) {
+        int startX = Math.clamp(spawnX, originX + 2, originX + 13);
+        int startZ = Math.clamp(spawnZ, originZ + 2, originZ + 13);
         for (int ring = 0; ring < 12; ring++) {
-            for (int x = startX - ring; x <= startX + ring; x++) {
-                for (int z = startZ - ring; z <= startZ + ring; z++) {
-                    if ((x >> 4) != cx || (z >> 4) != cz || !PortalPlatform.insideChunk(x, z)
-                            || Math.max(Math.abs(x - startX), Math.abs(z - startZ)) != ring) continue;
-                    int dx = x - spawn.getBlockX();
-                    int dz = z - spawn.getBlockZ();
-                    int distance = dx * dx + dz * dz;
-                    if (distance > limit) continue;
-                    candidate.setX(x + 0.5);
-                    candidate.setZ(z + 0.5);
-                    if (!world.getWorldBorder().isInside(candidate)) continue;
-                    int top = max;
-                    if (end) {
-                        int surface = world.getHighestBlockYAt(x, z, HeightMap.WORLD_SURFACE);
-                        if (surface < world.getMinHeight()) continue;
-                        top = Math.min(max, surface + 2);
-                    }
-                    int center = Math.clamp(spawn.getBlockY(), min, top);
-                    for (int step = 0; step <= (top - min) * 2; step++) {
-                        int y = center + ((step & 1) == 0 ? -(step / 2) : step / 2 + 1);
-                        if (y < min || y > top || !world.getBlockAt(x, y - 1, z).isEmpty()) continue;
-                        if (!safeFloor(world.getBlockAt(x, y - 2, z))) continue;
-                        candidate.setY(y);
-                        if (!manager.getApplicableRegions(BlockVector3.at(x, y, z)).getRegions().isEmpty()) continue;
-                        if (PortalPlatform.prepare(candidate, manager, false)) return candidate;
-                    }
-                }
+            int left = Math.max(originX + 2, startX - ring);
+            int right = Math.min(originX + 13, startX + ring);
+            for (int x = left; x <= right; x++) {
+                boolean side = Math.abs(x - startX) == ring;
+                if (searchRow(x, startZ, originZ, ring, side)) return candidate;
             }
         }
         return null;
+    }
+
+    private boolean searchRow(int x, int centerZ, int originZ, int ring, boolean side) {
+        int first = centerZ - ring;
+        int last = centerZ + ring;
+        if (!side) {
+            if (first >= originZ + 2 && searchColumn(x, first)) return true;
+            return last <= originZ + 13 && searchColumn(x, last);
+        }
+        int end = Math.min(last, originZ + 13);
+        for (int z = Math.max(first, originZ + 2); z <= end; z++) {
+            if (searchColumn(x, z)) return true;
+        }
+        return false;
+    }
+
+    private boolean searchColumn(int x, int z) {
+        long dx = (long) x - spawnX;
+        long dz = (long) z - spawnZ;
+        if (dx * dx + dz * dz > radiusSquared) return false;
+        candidate.setX(x + 0.5);
+        candidate.setZ(z + 0.5);
+        if (!world.getWorldBorder().isInside(candidate)) return false;
+        int top = maxY;
+        if (world.getEnvironment() == World.Environment.THE_END) {
+            int surface = world.getHighestBlockYAt(x, z, HeightMap.WORLD_SURFACE);
+            top = Math.min(maxY, surface + 2);
+        }
+        if (top < minY) return false;
+        return searchHeights(x, z, top);
+    }
+
+    private boolean searchHeights(int x, int z, int top) {
+        int center = Math.clamp(spawnY, minY, top);
+        if (tryExit(x, center, z)) return true;
+        int range = Math.max(top - center, center - minY);
+        for (int offset = 1; offset <= range; offset++) {
+            if (center + offset <= top && tryExit(x, center + offset, z)) return true;
+            if (center - offset >= minY && tryExit(x, center - offset, z)) return true;
+        }
+        return false;
+    }
+
+    private boolean tryExit(int x, int y, int z) {
+        if (!world.getBlockAt(x, y - 1, z).isEmpty()) return false;
+        if (!safeFloor(world.getBlockAt(x, y - 2, z))) return false;
+        if (!manager.getApplicableRegions(BlockVector3.at(x, y, z)).getRegions().isEmpty()) return false;
+        candidate.setY(y);
+        return PortalPlatform.prepare(candidate, manager, false);
     }
 
     static boolean safeFloor(Block block) {

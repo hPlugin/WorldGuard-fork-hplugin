@@ -5,7 +5,7 @@
 
 [English](#english) · [Русский](#русский)
 
-WorldGuardFork is a region-focused WorldGuard 7.0.17 fork for Paper and Folia 1.21+.
+WorldGuardFork 2.3 is based on WorldGuard 7.0.17 and supports Paper and Folia 1.21+.
 
 ## English
 
@@ -17,9 +17,11 @@ The project focuses on configurable private regions, per-world defaults, MiniMes
 
 ### Requirements
 
-- Java 21
+- Java 21 bytecode. Run the server with its required Java version.
 - Paper or Folia 1.21+
-- WorldEdit 7.3.x
+- A WorldEdit build compatible with the server. For 26.3 the tested combination is [WorldEdit 7.4.6](https://modrinth.com/plugin/worldedit/version/YFnqiUlL) and Java 25.
+
+Region protection checks entity placement at the actual destination, including cushions. Removing a cushion checks build permission. Copper chests and shelves use `chest-access`, and straw beds use the same sleep checks as other beds. The plugin resolves spawn eggs, mob buckets, boats and rafts using the types present on the server.
 
 Spigot and Minecraft versions below 1.21 are intentionally unsupported.
 
@@ -109,6 +111,30 @@ Set `/rg flag <region> entry-command spawn` to run `/spawn` as each player enter
 
 Grant `worldguard.command-flags` only to trusted administrators. Players need it in addition to the usual region flag permissions to set any of the four command flags. It defaults to operators.
 
+### Timer settings
+
+| File | Key | Default in ticks | Range |
+| --- | --- | ---: | --- |
+| `config.yml` | `settings.selectionParticles.discoveryPeriodTicks` | 40 | 30–60 |
+| `config.yml` | `settings.regions.limitCheckPeriodTicks` | 50 | 20–100 |
+| `territoryNotifications.yml` | `settings.updatePeriodTicks` | 30 | 20–40 |
+
+Use `/wg reload` to apply the intervals. Missing or invalid values use the defaults in memory. Changing a limit flag requests a check on the next global tick. Particle rendering has a separate interval. The action bar refreshes every 20 ticks.
+
+### Region controls
+
+| Flag | Example value | Effect |
+| --- | --- | --- |
+| `mob-limit`, `entity-limit`, `hopper-limit` | `20` | Cap new mobs, persistent entities or hopper blocks in a region |
+| `redstone` | `deny` | Suppress rising power without blocking power loss |
+| `elytra`, `mace`, `spear` | `deny` | Restrict gliding, mace attacks or spear use |
+| `wind-charge`, `totem` | `deny` | Block wind charge launches or player resurrection by totem |
+| `ender-chest`, `bucket-entities` | `deny` | Block ender chest access or catching and releasing creatures with buckets |
+| `copper-golem` | `deny` | Prevent copper golems from selecting containers and sorting items where the corresponding Paper events exist |
+| `keep-inventory`, `keep-experience` | `allow` | Keep items or XP independently at the death location. Other values preserve server death rules |
+
+Use `/rg flag farm mob-limit 20`, set it to `0` to block new spawns, or clear it with `/rg flag farm mob-limit`. Each physical region with a limit and `__global__` has its own count. Every overlapping limit applies. Counts cover loaded chunks only. The entity count includes mobs and excludes players, dropped items, XP orbs and projectiles. Existing objects are preserved. Movement updates counts without blocking entry. Affected spawns and placements pause during initial counting. The separate `wind-charge-burst` flag controls the burst.
+
 ### Spawn portals
 
 WorldGuard creates missing configuration files on first use and leaves existing files untouched. It reads current keys without converting obsolete keys or values. The following defaults apply even when `settings.spawnPortals` is absent from `config.yml`.
@@ -169,15 +195,17 @@ Upstream: [EngineHub/WorldGuard](https://github.com/EngineHub/WorldGuard)
 
 ### О проекте
 
-WorldGuardFork — переработанный WorldGuard 7.0.17 для защиты регионов на современных серверах Paper и Folia 1.21+. Публичный API интеграций и blacklist для каждого мира сохранены, а устаревшие fallback-ветки, посторонние команды и ненужный совместимый код удалены.
+WorldGuardFork 2.3 основан на WorldGuard 7.0.17 и защищает регионы на Paper и Folia 1.21+. Сохранены публичный API интеграций и чёрный список для каждого мира.
 
 Основные цели проекта — удобные приваты, отдельные правила миров, современный MiniMessage, понятные конфиги и быстрые проверки регионов.
 
 ### Требования
 
-- Java 21
+- Плагин собран для Java 21. Для запуска используйте версию Java, которую требует ядро.
 - Paper или Folia 1.21+
-- WorldEdit 7.3.x
+- Совместимая с ядром сборка WorldEdit. Для 26.3 проверена связка [WorldEdit 7.4.6](https://modrinth.com/plugin/worldedit/version/YFnqiUlL) и Java 25.
+
+Размещение сущностей, включая подушки, проверяется в фактической точке установки. Для разрушения подушки нужны права на строительство. Медные сундуки и полки учитывают `chest-access`, для соломенных кроватей действуют обычные проверки сна. Яйца призыва, вёдра с мобами, лодки и плоты определяются по типам, доступным на сервере.
 
 Spigot и версии Minecraft ниже 1.21 намеренно не поддерживаются.
 
@@ -266,6 +294,30 @@ Spigot и версии Minecraft ниже 1.21 намеренно не подд�
 ```
 
 Выдавайте `worldguard.command-flags` только доверенным администраторам. Для настройки любого из четырёх флагов игроку требуется это право вместе с обычными правами на флаги региона. По умолчанию оно есть у операторов.
+
+### Настройки таймеров
+
+| Файл | Ключ | По умолчанию в тиках | Диапазон |
+| --- | --- | ---: | --- |
+| `config.yml` | `settings.selectionParticles.discoveryPeriodTicks` | 40 | 30–60 |
+| `config.yml` | `settings.regions.limitCheckPeriodTicks` | 50 | 20–100 |
+| `territoryNotifications.yml` | `settings.updatePeriodTicks` | 30 | 20–40 |
+
+Интервалы применяются через `/wg reload`. При отсутствующем или неверном значении используется стандартный интервал в памяти. Изменение флага лимита запускает внеочередную проверку на следующем глобальном тике. Отрисовка частиц имеет отдельный интервал. Строка действий обновляется раз в 20 тиков.
+
+### Ограничения в регионах
+
+| Флаг | Пример значения | Действие |
+| --- | --- | --- |
+| `mob-limit`, `entity-limit`, `hopper-limit` | `20` | Ограничивают появление мобов, сохраняемых сущностей и установку блоков воронок |
+| `redstone` | `deny` | Блокирует усиление сигнала и позволяет механизмам выключиться |
+| `elytra`, `mace`, `spear` | `deny` | Запрещают полёт на элитрах, удары булавой или использование копья |
+| `wind-charge`, `totem` | `deny` | Запрещают запуск заряда ветра или воскрешение игрока тотемом |
+| `ender-chest`, `bucket-entities` | `deny` | Запрещают открывать эндер-сундук или ловить и выпускать существ из ведра |
+| `copper-golem` | `deny` | Блокирует выбор контейнеров и сортировку предметов медным големом там, где ядро предоставляет соответствующие события |
+| `keep-inventory`, `keep-experience` | `allow` | Сохраняют вещи и опыт независимо друг от друга по месту смерти. При других значениях действуют правила сервера |
+
+Команда `/rg flag farm mob-limit 20` задаёт лимит, значение `0` запрещает новый спавн, а `/rg flag farm mob-limit` снимает ограничение. Каждый физический регион с лимитом и `__global__` ведут отдельный счёт. В пересечении действуют все лимиты. Учитываются загруженные чанки. В `entity-limit` входят мобы, исключены игроки, выпавшие предметы, сферы опыта и снаряды. Существующие объекты сохраняются. Перемещения меняют счётчики и не блокируются. На время первичного подсчёта приостанавливаются спавн и установка соответствующих объектов в зоне лимита. За взрыв заряда ветра отдельно отвечает `wind-charge-burst`.
 
 ### Порталы на спавне
 

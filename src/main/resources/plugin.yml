@@ -4,7 +4,7 @@ authors:
   - He3HaukaX
   - sk89q
 main: com.sk89q.worldguard.bukkit.WorldGuardPlugin
-version: "7.0.17"
+version: "${pluginVersion}"
 depend: [WorldEdit]
 softdepend:
   - Essentials

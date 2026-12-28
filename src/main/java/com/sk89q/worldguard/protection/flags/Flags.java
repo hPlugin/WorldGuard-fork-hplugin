@@ -1,54 +1,22 @@
-/*
- * WorldGuard, a suite of tools for Minecraft
- * Copyright (C) sk89q <http://www.sk89q.com>
- * Copyright (C) WorldGuard team and contributors
- *
- * This program is free software: you can redistribute it and/or modify it
- * under the terms of the GNU Lesser General Public License as published by the
- * Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License
- * for more details.
- *
- * You should have received a copy of the GNU Lesser General Public License
- * along with this program. If not, see <http://www.gnu.org/licenses/>.
- */
-
 package com.sk89q.worldguard.protection.flags;
 
 import com.sk89q.worldedit.world.entity.EntityType;
 import com.sk89q.worldedit.world.gamemode.GameMode;
 import com.sk89q.worldedit.world.weather.WeatherType;
-import com.sk89q.worldguard.WorldGuard;
-import com.sk89q.worldguard.protection.flags.registry.FlagConflictException;
 import com.sk89q.worldguard.protection.flags.registry.FlagRegistry;
 
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
-import java.util.function.Consumer;
 
-/**
- * The flags that are used in WorldGuard.
- */
+import static com.sk89q.worldguard.protection.flags.BuiltinRegistration.register;
+
 public final class Flags {
+    public static final List<String> INBUILT_FLAGS = BuiltinRegistration.BUILTINS;
 
-    private static final List<String> INBUILT_FLAGS_LIST = new ArrayList<>();
-    public static final List<String> INBUILT_FLAGS = Collections.unmodifiableList(INBUILT_FLAGS_LIST);
-
-    // Overrides membership check
     public static final StateFlag PASSTHROUGH = register(new StateFlag("passthrough", false));
     public static final SetFlag<String> NONPLAYER_PROTECTION_DOMAINS = register(new SetFlag<>("nonplayer-protection-domains", null, new StringFlag(null)));
 
-    // This flag is unlike the others. It forces the checking of region membership
     public static final StateFlag BUILD = register(new BuildFlag("build", true));
 
-    // These flags are used in tandem with the BUILD flag - if the player can
-    // build, then the following flags do not need to be checked (although they
-    // are still checked for DENY), so they are false by default
     public static final StateFlag BLOCK_BREAK = register(new StateFlag("block-break", false));
     public static final StateFlag BLOCK_PLACE = register(new StateFlag("block-place", false));
     public static final StateFlag USE = register(new StateFlag("use", false));
@@ -71,21 +39,12 @@ public final class Flags {
     public static final StateFlag USE_DRIPLEAF = register(new StateFlag("use-dripleaf", false));
     public static final StateFlag WIND_CHARGE_BURST = register(new StateFlag("wind-charge-burst", false));
 
-    // These flags are similar to the ones above (used in tandem with BUILD),
-    // but their defaults are set to TRUE because it is more user friendly.
-    // However, it is not possible to disable these flags by default in all
-    // regions because setting DENY in __global__ would also override the
-    // BUILD flag. In the future, StateFlags will need a DISALLOW state.
-    public static final StateFlag ITEM_PICKUP = register(new StateFlag("item-pickup", true)); // Intentionally true
-    public static final StateFlag ITEM_DROP = register(new StateFlag("item-drop", true)); // Intentionally true
-    public static final StateFlag EXP_DROPS = register(new StateFlag("exp-drops", true)); // Intentionally true
+    public static final StateFlag ITEM_PICKUP = register(new StateFlag("item-pickup", true));
+    public static final StateFlag ITEM_DROP = register(new StateFlag("item-drop", true));
+    public static final StateFlag EXP_DROPS = register(new StateFlag("exp-drops", true));
     public static final StateFlag FISHING_HOOK = register(new StateFlag("fishing-hook", true));
     public static final StateFlag HOPPER_MINECART_ACCESS = register(new StateFlag("hopper-minecart-access", true));
 
-    // These flags adjust behavior and are not checked in tandem with the
-    // BUILD flag so they need to be TRUE for their defaults.
-
-    // mob griefing related
     public static final StateFlag MOB_DAMAGE = register(new StateFlag("mob-damage", true));
     public static final StateFlag CREEPER_EXPLOSION = register(new StateFlag("creeper-explosion", true));
     public static final StateFlag ENDERDRAGON_BLOCK_DAMAGE = register(new StateFlag("enderdragon-block-damage", true));
@@ -99,11 +58,9 @@ public final class Flags {
     public static final StateFlag ENTITY_PAINTING_DESTROY = register(new StateFlag("entity-painting-destroy", true));
     public static final StateFlag ENTITY_ITEM_FRAME_DESTROY = register(new StateFlag("entity-item-frame-destroy", true));
 
-    // mob spawning related
     public static final StateFlag MOB_SPAWNING = register(new StateFlag("mob-spawning", true));
     public static final SetFlag<EntityType> DENY_SPAWN = register(new SetFlag<>("deny-spawn", new RegistryFlag<>(null, EntityType.REGISTRY)));
 
-    // block dynamics
     public static final StateFlag PISTONS = register(new StateFlag("pistons", true));
     public static final StateFlag FIRE_SPREAD = register(new StateFlag("fire-spread", true));
     public static final StateFlag LAVA_FIRE = register(new StateFlag("lava-fire", true));
@@ -113,7 +70,7 @@ public final class Flags {
     public static final StateFlag ICE_FORM = register(new StateFlag("ice-form", true));
     public static final StateFlag ICE_MELT = register(new StateFlag("ice-melt", true));
     public static final StateFlag FROSTED_ICE_MELT = register(new StateFlag("frosted-ice-melt", true));
-    public static final StateFlag FROSTED_ICE_FORM = register(new StateFlag("frosted-ice-form", false)); // this belongs in the first category of "checked with build"
+    public static final StateFlag FROSTED_ICE_FORM = register(new StateFlag("frosted-ice-form", false));
     public static final StateFlag MUSHROOMS = register(new StateFlag("mushroom-growth", true));
     public static final StateFlag LEAF_DECAY = register(new StateFlag("leaf-decay", true));
     public static final StateFlag GRASS_SPREAD = register(new StateFlag("grass-growth", true));
@@ -140,14 +97,9 @@ public final class Flags {
             new CommandStringFlag(null),
             new StringFlag(null)));
 
-    // locations
     public static final LocationFlag TELE_LOC = register(new LocationFlag("teleport"));
     public static final LocationFlag SPAWN_LOC = register(new LocationFlag("spawn", RegionGroup.MEMBERS));
 
-    /**
-     * @deprecated The type of this flag will change from a StringFlag to a ComponentFlag to support JSON text
-     *              in a future release. If you depend on the type of this flag, take proper precaution for future breakage.
-     */
     @Deprecated
     public static final StringFlag TELE_MESSAGE = register(new StringFlag("teleport-message",
             "<light_purple>Teleported you to the region '%id%'."));
@@ -160,7 +112,6 @@ public final class Flags {
     public static final StateFlag HEALTH_REGEN = register(new StateFlag("natural-health-regen", true));
     public static final StateFlag HUNGER_DRAIN = register(new StateFlag("natural-hunger-drain", true));
 
-    // session and movement based flags
     public static final StateFlag ENTRY = register(new StateFlag("entry", true, RegionGroup.NON_MEMBERS));
     public static final StateFlag EXIT = register(new StateFlag("exit", true, RegionGroup.NON_MEMBERS));
     public static final BooleanFlag EXIT_OVERRIDE = register(new BooleanFlag("exit-override"));
@@ -173,28 +124,15 @@ public final class Flags {
     public static final StateFlag ENDERPEARL = register(new StateFlag("enderpearl", true));
     public static final StateFlag CHORUS_TELEPORT = register(new StateFlag("chorus-fruit-teleport", true));
 
-    /**
-     * @deprecated The type of this flag will change from a StringFlag to a ComponentFlag to support JSON text
-     *              in a future release. If you depend on the type of this flag, take proper precaution for future breakage.
-     */
     @Deprecated
     public static final StringFlag GREET_MESSAGE = register(new StringFlag("greeting"));
-    /**
-     * @deprecated The type of this flag will change from a StringFlag to a ComponentFlag to support JSON text
-     *              in a future release. If you depend on the type of this flag, take proper precaution for future breakage.
-     */
+
     @Deprecated
     public static final StringFlag FAREWELL_MESSAGE = register(new StringFlag("farewell"));
-    /**
-     * @deprecated The type of this flag will change from a StringFlag to a ComponentFlag to support JSON text
-     *              in a future release. If you depend on the type of this flag, take proper precaution for future breakage.
-     */
+
     @Deprecated
     public static final StringFlag GREET_TITLE = register(new StringFlag("greeting-title"));
-    /**
-     * @deprecated The type of this flag will change from a StringFlag to a ComponentFlag to support JSON text
-     *              in a future release. If you depend on the type of this flag, take proper precaution for future breakage.
-     */
+
     @Deprecated
     public static final StringFlag FAREWELL_TITLE = register(new StringFlag("farewell-title"));
 
@@ -213,11 +151,6 @@ public final class Flags {
     public static final IntegerFlag MIN_FOOD = register(new IntegerFlag("feed-min-hunger"), f -> f.setSuggestedValues(VITALS_MINS));
     public static final IntegerFlag MAX_FOOD = register(new IntegerFlag("feed-max-hunger"), f -> f.setSuggestedValues(VITALS_MAXS));
 
-    // deny messages
-    /**
-     * @deprecated The type of this flag will change from a StringFlag to a ComponentFlag to support JSON text
-     *              in a future release. If you depend on the type of this flag, take proper precaution for future breakage.
-     */
     @Deprecated
     public static final StringFlag DENY_MESSAGE = register(new StringFlag("deny-message",
             "@wg:protectionDeniedUse@"));
@@ -226,57 +159,33 @@ public final class Flags {
     public static final StateFlag RECEIVE_CHAT = register(new StateFlag("receive-chat", true));
     public static final BooleanFlag NOTIFY_ENTER = register(new BooleanFlag("notify-enter"));
     public static final BooleanFlag NOTIFY_LEAVE = register(new BooleanFlag("notify-leave"));
-    /**
-     * @deprecated The type of this flag will change from a StringFlag to a ComponentFlag to support JSON text
-     *              in a future release. If you depend on the type of this flag, take proper precaution for future breakage.
-     */
+
     @Deprecated
     public static final StringFlag ENTRY_DENY_MESSAGE = register(new StringFlag("entry-deny-message",
             "@wg:entryDenied@"));
-    /**
-     * @deprecated The type of this flag will change from a StringFlag to a ComponentFlag to support JSON text
-     *              in a future release. If you depend on the type of this flag, take proper precaution for future breakage.
-     */
+
     @Deprecated
     public static final StringFlag EXIT_DENY_MESSAGE = register(new StringFlag("exit-deny-message",
             "@wg:exitDenied@"));
 
-    private Flags() {
-    }
+    public static final StateFlag REDSTONE = register(new StateFlag("redstone", true));
+    public static final StateFlag SPEAR = register(new StateFlag("spear", true));
+    public static final StateFlag WIND_CHARGE = register(new StateFlag("wind-charge", true));
+    public static final StateFlag TOTEM = register(new StateFlag("totem", true));
+    public static final StateFlag ENDER_CHEST = register(new StateFlag("ender-chest", true));
+    public static final StateFlag BUCKET_ENTITIES = register(new StateFlag("bucket-entities", true));
+    public static final StateFlag COPPER_GOLEM = register(new StateFlag("copper-golem", true));
+    public static final StateFlag KEEP_INVENTORY = register(new StateFlag("keep-inventory", false));
+    public static final StateFlag KEEP_EXPERIENCE = register(new StateFlag("keep-experience", false));
 
-    private static <T extends Flag<?>> T register(final T flag) throws FlagConflictException {
-        WorldGuard.getInstance().getFlagRegistry().register(flag);
-        INBUILT_FLAGS_LIST.add(flag.getName());
-        return flag;
-    }
+    public static final IntegerFlag MOB_LIMIT = register(new LimitFlag("mob-limit"));
+    public static final IntegerFlag ENTITY_LIMIT = register(new LimitFlag("entity-limit"));
+    public static final IntegerFlag HOPPER_LIMIT = register(new LimitFlag("hopper-limit"));
 
-    private static <T extends Flag<?>> T register(final T flag, Consumer<T> cfg) throws FlagConflictException {
-        T f = register(flag);
-        cfg.accept(f);
-        return f;
-    }
-
-    /**
-     * Try to match the flag with the given ID using a fuzzy name match.
-     *
-     * @param flagRegistry the flag registry
-     * @param id the flag ID
-     * @return a flag, or null
-     */
     public static Flag<?> fuzzyMatchFlag(FlagRegistry flagRegistry, String id) {
-        final String compId = id.replace("-", "");
-        for (Flag<?> flag : flagRegistry) {
-            if (flag.getName().replace("-", "").equalsIgnoreCase(compId)) {
-                return flag;
-            }
-        }
-
-        return null;
+        return BuiltinRegistration.fuzzyMatchFlag(flagRegistry, id);
     }
 
-    /**
-     * Dummy method to call that initialises the class.
-     */
     public static void registerAll() {
     }
 }

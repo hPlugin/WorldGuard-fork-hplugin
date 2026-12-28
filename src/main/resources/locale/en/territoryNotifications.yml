@@ -9,8 +9,8 @@ settings:
   showOnJoin: true
   # Treats regions where you are a member as your own; false only considers ownership.
   includeMembers: true
-  # Movement processing interval for notifications, from 20 to 60 ticks. Does not affect protection checks.
-  updatePeriodTicks: 20
+  # Movement processing interval for notifications, from 20 to 40 ticks. Does not affect protection checks.
+  updatePeriodTicks: 30
   # Territory filters. Entry IDs are arbitrary. An empty zones: {} section allows all territories.
   # Blacklists override whitelists. Whitelists are combined; without a whitelist, everything outside blacklists is allowed.
   # Filters use the region selected for the notification; __global__ means outside physical regions, even without a defined global region.

@@ -64,6 +64,8 @@ settings:
   useParticleEffects: true
   # Controls the particle border of a completed WorldEdit selection and the future claim.
   selectionParticles:
+    # WorldEdit selection discovery interval in ticks, from 30 to 60. Apply with /wg reload.
+    discoveryPeriodTicks: 40
     # Shows the selection border to its player with particles.
     enable: true
     # Mode outline shows the exact outer frame; chunks shows a grid of cubes inside the selection; chunkBorders shows the nearest outer wall with a flat 16-by-16-block grid.
@@ -324,6 +326,8 @@ settings:
     blockPluginSpawning: true
   # Controls region protection and storage.
   regions:
+    # Recheck mob, entity and hopper limits every 20 to 100 ticks. Apply with /wg reload.
+    limitCheckPeriodTicks: 50
     # Retry interval after region loading fails: 15000 to 60000 ms. Apply changes with /wg reload.
     loadAttemptIntervalMillis: 30000
     # Background interval for saving region changes: 15000 to 60000 ms. Apply changes with /wg reload.
