@@ -1,6 +1,6 @@
 # WorldGuardFork by hplugin
 
-[![CodeFactor](https://www.codefactor.io/repository/github/2twofactorauth3-star/worldguard-fork-hplugin/badge)](https://www.codefactor.io/repository/github/2twofactorauth3-star/worldguard-fork-hplugin)
+[![CodeFactor](https://www.codefactor.io/repository/github/hplugin/worldguard-fork-hplugin/badge)](https://www.codefactor.io/repository/github/hplugin/worldguard-fork-hplugin)
 [![bStats](https://img.shields.io/bstats/servers/34427?label=bStats%20servers)](https://bstats.org/plugin/bukkit/WorldGuardFork/34427)
 
 [English](#english) · [Русский](#русский)
