@@ -56,6 +56,8 @@ settings:
     # Mode 2: when two or more lines are configured, randomly selects one on every delivery.
     # Mode 2 example: from "First", "Second", and "Third", the player sees only one random line.
     actionbarMultipleLinesMode: 2
+    # Repeat cooldown per player and custom deny-message text. Use 1000 to 60000 ms or -1 to disable.
+    denyMessageCooldownMillis: 2500
     # Repeat cooldown for entry-deny-message when entry is denied: 1000 to 5000 ms. Apply changes with /wg reload.
     entryDenyCooldownMillis: 2500
     # Repeat cooldown for exit-deny-message when exit is denied: 1000 to 5000 ms. Apply changes with /wg reload.

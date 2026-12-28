@@ -5,7 +5,7 @@
 
 [English](#english) · [Русский](#русский)
 
-WorldGuardFork 2.3.1 is based on WorldGuard 7.0.17 and supports Paper and Folia 1.21+.
+WorldGuardFork 2.3.3 is based on WorldGuard 7.0.17 and supports Paper and Folia 1.21+.
 
 ## English
 
@@ -111,6 +111,18 @@ Set `/rg flag <region> entry-command spawn` to run `/spawn` as each player enter
 
 Grant `worldguard.command-flags` only to trusted administrators. Players need it in addition to the usual region flag permissions to set any of the four command flags. It defaults to operators.
 
+### Custom denial messages
+
+Set one `deny-message` per region. Plain text goes to chat. Start with `actionbar!` for the action bar or `title!` for a title. Use `\n` to separate the optional subtitle. Each command replaces the previous value.
+
+```text
+/rg flag spawn deny-message <red>You cannot build here
+/rg flag spawn deny-message actionbar! <red>You cannot build here
+/rg flag spawn deny-message title! <red>Protected area\n<white>Building is disabled
+```
+
+In `config.yml`, set `settings.messages.denyMessageCooldownMillis` to 1000–60000 ms or `-1` to disable the delay. The default is 2500 ms per player and custom flag text. Repeated attempts remain blocked and do not extend the delay. Standard messages keep their own `cooldownMillis` in `messages.yml`. Apply changes with `/wg reload`. Existing files are left untouched.
+
 ### Timer settings
 
 | File | Key | Default in ticks | Range |
@@ -195,7 +207,7 @@ Upstream: [EngineHub/WorldGuard](https://github.com/EngineHub/WorldGuard)
 
 ### О проекте
 
-WorldGuardFork 2.3.1 основан на WorldGuard 7.0.17 и защищает регионы на Paper и Folia 1.21+. Сохранены публичный API интеграций и чёрный список для каждого мира.
+WorldGuardFork 2.3.3 основан на WorldGuard 7.0.17 и защищает регионы на Paper и Folia 1.21+. Сохранены публичный API интеграций и чёрный список для каждого мира.
 
 Основные цели проекта — удобные приваты, отдельные правила миров, современный MiniMessage, понятные конфиги и быстрые проверки регионов.
 
@@ -294,6 +306,18 @@ Spigot и версии Minecraft ниже 1.21 намеренно не подд�
 ```
 
 Выдавайте `worldguard.command-flags` только доверенным администраторам. Для настройки любого из четырёх флагов игроку требуется это право вместе с обычными правами на флаги региона. По умолчанию оно есть у операторов.
+
+### Свой текст при запрете действия
+
+Флаг `deny-message` по умолчанию выводит текст в чат. Начните сообщение с `actionbar!` для вывода над панелью предметов или с `title!` для заголовка по центру экрана. Отделите подзаголовок через `\n`. Каждая команда заменяет предыдущее значение флага.
+
+```text
+/rg flag spawn deny-message <red>Здесь нельзя строить
+/rg flag spawn deny-message actionbar! <red>Здесь нельзя строить
+/rg flag spawn deny-message title! <red>Чужая территория\n<white>Здесь нельзя строить
+```
+
+В `config.yml` параметр `settings.messages.denyMessageCooldownMillis` задаёт задержку от 1000 до 60000 мс. По умолчанию она равна 2500 мс, значение `-1` отключает задержку. Отсчёт ведётся отдельно для каждого игрока и текста флага. Повторные попытки остаются заблокированными и не продлевают задержку. У стандартных сообщений сохраняется свой `cooldownMillis` в `messages.yml`. Примените изменения через `/wg reload`. Плагин не изменяет существующие файлы.
 
 ### Настройки таймеров
 

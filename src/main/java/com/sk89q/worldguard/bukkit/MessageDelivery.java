@@ -1,5 +1,6 @@
 package com.sk89q.worldguard.bukkit;
 
+import com.sk89q.worldguard.bukkit.BukkitMessages.Replacement;
 import com.sk89q.worldguard.bukkit.MessageDefinitions.DeliveryMode;
 import com.sk89q.worldguard.bukkit.util.MMSupport;
 import net.kyori.adventure.text.Component;
@@ -15,14 +16,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Matcher;
 
-import static com.sk89q.worldguard.bukkit.BukkitMessages.*;
-
 final class MessageDelivery {
     private static final int TITLE_DELIVERY = 1;
     private static final int ACTION_BAR_DELIVERY = 2;
-
-    private MessageDelivery() {
-    }
 
     static void send(BukkitMessages messages, CommandSender sender, String message,
                      Map<String, Replacement> replacements, Map<Player, Map<String, Long>> cooldowns,
@@ -61,7 +57,7 @@ final class MessageDelivery {
         return modes;
     }
 
-    private static void sendTitle(CommandSender sender, List<String> lines) {
+    static void sendTitle(CommandSender sender, List<String> lines) {
         if (!(sender instanceof Player player)) return;
         Component titleLine = MMSupport.componentFor(player, lines.get(0));
         Component subtitleLine = lines.size() > 1
@@ -70,7 +66,7 @@ final class MessageDelivery {
         player.showTitle(Title.title(titleLine, subtitleLine));
     }
 
-    private static void sendActionBar(CommandSender sender, String line) {
+    static void sendActionBar(CommandSender sender, String line) {
         if (sender instanceof Player player) {
             player.sendActionBar(MMSupport.componentFor(player, line));
         } else {

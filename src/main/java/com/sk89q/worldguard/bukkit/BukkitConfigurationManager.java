@@ -7,6 +7,8 @@ import com.sk89q.worldedit.world.World;
 import com.sk89q.worldguard.config.TickInterval;
 import com.sk89q.worldguard.config.YamlConfigurationManager;
 
+import org.bukkit.Bukkit;
+
 import java.io.File;
 import java.util.Collection;
 import java.util.concurrent.ConcurrentHashMap;
@@ -21,6 +23,7 @@ public class BukkitConfigurationManager extends YamlConfigurationManager {
     private final ConcurrentMap<String, BukkitWorldConfiguration> worlds = new ConcurrentHashMap<>();
     private final AtomicLong revision = new AtomicLong();
     private volatile boolean hasBlacklists;
+    private volatile DenyMessages denyMessages = new DenyMessages(DenyMessages.DEFAULT_MILLIS);
     volatile SpawnPortals spawnPortals = SpawnPortals.disabled();
 
     public BukkitConfigurationManager(WorldGuardPlugin plugin) {
@@ -82,6 +85,7 @@ public class BukkitConfigurationManager extends YamlConfigurationManager {
     @Override
     public void postLoad() {
         if (!plugin.isLocaleSelected()) return;
+        denyMessages = DenyMessages.load(getConfig(), plugin.getLogger());
         spawnPortals = SpawnPortals.load(getConfig(), plugin.getLogger());
 
         for (World world : WorldEdit.getInstance().getPlatformManager().queryCapability(Capability.GAME_HOOKS).getWorlds()) {
@@ -114,6 +118,23 @@ public class BukkitConfigurationManager extends YamlConfigurationManager {
     @Override
     public long getRevision() {
         return revision.get();
+    }
+
+    public void sendDenial(BukkitPlayer actor, String action, String template) {
+        DenyMessages current = denyMessages;
+        var player = actor.getPlayer();
+        if (template.startsWith("@wg:") && MessageRenderer.MESSAGE_TOKEN.matcher(template).matches()) {
+            actor.print(template);
+            return;
+        }
+        if (!current.allow(player, template)) return;
+        if (Bukkit.isPrimaryThread()) {
+            current.send(plugin.getMessages(), actor, action, template);
+            return;
+        }
+        player.getScheduler().run(plugin, task -> {
+            if (current == denyMessages) current.send(plugin.getMessages(), actor, action, template);
+        }, null);
     }
 
     public boolean hasBlacklists() {
