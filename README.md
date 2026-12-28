@@ -5,7 +5,7 @@
 
 [English](#english) · [Русский](#русский)
 
-WorldGuardFork 2.3 is based on WorldGuard 7.0.17 and supports Paper and Folia 1.21+.
+WorldGuardFork 2.3.1 is based on WorldGuard 7.0.17 and supports Paper and Folia 1.21+.
 
 ## English
 
@@ -195,7 +195,7 @@ Upstream: [EngineHub/WorldGuard](https://github.com/EngineHub/WorldGuard)
 
 ### О проекте
 
-WorldGuardFork 2.3 основан на WorldGuard 7.0.17 и защищает регионы на Paper и Folia 1.21+. Сохранены публичный API интеграций и чёрный список для каждого мира.
+WorldGuardFork 2.3.1 основан на WorldGuard 7.0.17 и защищает регионы на Paper и Folia 1.21+. Сохранены публичный API интеграций и чёрный список для каждого мира.
 
 Основные цели проекта — удобные приваты, отдельные правила миров, современный MiniMessage, понятные конфиги и быстрые проверки регионов.
 

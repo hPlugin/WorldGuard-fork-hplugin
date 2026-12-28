@@ -31,34 +31,41 @@ public class QueryCache {
         long position = pack(x, y, z);
         LocalEntry personal = cursor == null ? null : cursor.recent.get();
         WorldCache world = personal == null ? null : personal.world;
-        RecentQueries local = null;
-        if (!usable(world, manager)) {
-            local = recent.get();
-            world = worldCache(manager, (World) location.getExtent(), local);
-        }
-        while (true) {
+        if (usable(world, manager)) {
             QueryGeneration generation = world.current();
-            QueryCacheEntry entry = personal == null ? null : personal.find(world, generation, position, x, y, z);
-            if (entry == null) {
-                if (local == null) local = recent.get();
-                entry = local.find(world, generation, position, x, y, z);
+            QueryCacheEntry entry = personal.find(world, generation, position, x, y, z);
+            if (entry != null) {
+                ApplicableRegionSet result = resolve(world, generation, entry, option, location);
+                if (result != null) return result;
             }
+        }
+        return queryShared(manager, location, option, personal, world, position);
+    }
+
+    private ApplicableRegionSet queryShared(RegionManager manager, Location location, QueryOption option,
+                                            LocalEntry personal, WorldCache world, long position) {
+        RecentQueries local = recent.get();
+        while (true) {
+            if (!usable(world, manager)) world = worldCache(manager, (World) location.getExtent(), local);
+            QueryGeneration generation = world.current();
+            QueryCacheEntry entry = local.find(world, generation, position,
+                    location.getBlockX(), location.getBlockY(), location.getBlockZ());
             boolean localMiss = entry == null;
             if (localMiss) entry = generation.getOrCreate(mix(position));
-            ApplicableRegionSet result = entry.result(option);
-            if (result == null) {
-                result = entry.get(option, manager, location);
-                if (!usable(world, manager)) {
-                    if (local == null) local = recent.get();
-                    world = worldCache(manager, (World) location.getExtent(), local);
-                    continue;
-                }
-                if (generation != world.current()) continue;
-            }
+            ApplicableRegionSet result = resolve(world, generation, entry, option, location);
+            if (result == null) continue;
             if (localMiss) local.remember(world, generation, position, entry);
             if (personal != null && personal.entry != entry) personal.set(world, generation, position, entry);
             return result;
         }
+    }
+
+    private ApplicableRegionSet resolve(WorldCache world, QueryGeneration generation, QueryCacheEntry entry,
+                                        QueryOption option, Location location) {
+        ApplicableRegionSet result = entry.result(option);
+        if (result != null) return result;
+        result = entry.get(option, world.manager, location);
+        return usable(world, world.manager) && generation == world.current() ? result : null;
     }
 
     private WorldCache worldCache(RegionManager manager, World world, RecentQueries local) {

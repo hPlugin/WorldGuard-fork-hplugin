@@ -15,42 +15,56 @@ final class EntityItems {
 
     static {
         for (EntityType type : EntityType.values()) {
-            String name = type.name();
-            if (name.equals("UNKNOWN")) continue;
-            Material egg = Material.getMaterial(name + "_SPAWN_EGG");
-            if (egg != null) EGGS.put(egg, type);
-            Material bucket = Material.getMaterial(name + "_BUCKET");
-            if (bucket != null) BUCKETS.put(bucket, type);
-            if (name.equals("CUSHION")) {
-                for (Material item : Material.values()) {
-                    if (item.name().endsWith("_CUSHION")) TYPES.put(item, type);
-                }
-                continue;
-            }
-            if (type != EntityType.ARMOR_STAND && type.getEntityClass() != null
-                    && LivingEntity.class.isAssignableFrom(type.getEntityClass())) continue;
-            String itemName = switch (name) {
-                case "BOAT" -> "OAK_BOAT";
-                case "CHEST_BOAT" -> "OAK_CHEST_BOAT";
-                case "POTION" -> "SPLASH_POTION";
-                case "FIREBALL" -> "FIRE_CHARGE";
-                case "LEASH_KNOT" -> "LEAD";
-                default -> name;
-            };
-            Material item = Material.getMaterial(itemName);
-            if (item != null) {
-                ITEMS.put(type, item);
-                TYPES.put(item, type);
-            }
+            if (!type.name().equals("UNKNOWN")) register(type);
         }
+        registerGenericBoats();
+    }
+
+    private static void register(EntityType type) {
+        String name = type.name();
+        Material egg = Material.getMaterial(name + "_SPAWN_EGG");
+        if (egg != null) EGGS.put(egg, type);
+        Material bucket = Material.getMaterial(name + "_BUCKET");
+        if (bucket != null) BUCKETS.put(bucket, type);
+        if (name.equals("CUSHION")) {
+            registerCushions(type);
+            return;
+        }
+        var entityClass = type.getEntityClass();
+        if (type != EntityType.ARMOR_STAND && entityClass != null && LivingEntity.class.isAssignableFrom(entityClass)) {
+            return;
+        }
+        Material item = Material.getMaterial(itemName(name));
+        if (item == null) return;
+        ITEMS.put(type, item);
+        TYPES.put(item, type);
+    }
+
+    private static String itemName(String name) {
+        return switch (name) {
+            case "BOAT" -> "OAK_BOAT";
+            case "CHEST_BOAT" -> "OAK_CHEST_BOAT";
+            case "POTION" -> "SPLASH_POTION";
+            case "FIREBALL" -> "FIRE_CHARGE";
+            case "LEASH_KNOT" -> "LEAD";
+            default -> name;
+        };
+    }
+
+    private static void registerCushions(EntityType type) {
+        for (Material item : Material.values()) {
+            if (item.name().endsWith("_CUSHION")) TYPES.put(item, type);
+        }
+    }
+
+    private static void registerGenericBoats() {
         EntityType boat = TYPES.get(Material.OAK_BOAT);
+        if (boat == null || !boat.name().equals("BOAT")) return;
         EntityType chestBoat = TYPES.get(Material.OAK_CHEST_BOAT);
-        if (boat != null && boat.name().equals("BOAT")) {
-            for (Material item : Material.values()) {
-                String name = item.name();
-                if (name.endsWith("_BOAT") || name.endsWith("_RAFT")) {
-                    TYPES.put(item, name.contains("_CHEST_") ? chestBoat : boat);
-                }
+        for (Material item : Material.values()) {
+            String name = item.name();
+            if (name.endsWith("_BOAT") || name.endsWith("_RAFT")) {
+                TYPES.put(item, name.contains("_CHEST_") ? chestBoat : boat);
             }
         }
     }
